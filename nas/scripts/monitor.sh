@@ -7,6 +7,8 @@
 # container keeps its last state (restart HA to clear it, docs/synology.md §9). Use a custom HA integration if that ever matters.
 # Deliberately not sent: env vars, mounts, host paths, IP addresses, logs.
 set -u
+# $p and $b belong to the Go template, not the shell.
+# shellcheck disable=SC2016
 FMT='{{slice .Name 1}} {"state":{{json .State.Status}},"attributes":{"friendly_name":{{json (slice .Name 1)}},"image":{{json .Config.Image}},"started_at":{{json .State.StartedAt}},"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}},"project":{{json (index .Config.Labels "com.docker.compose.project")}},"service":{{json (index .Config.Labels "com.docker.compose.service")}},"restart_count":{{.RestartCount}},"exit_code":{{.State.ExitCode}},"oom_killed":{{.State.OOMKilled}},"host_network":{{eq .HostConfig.NetworkMode "host"}},"ports":"{{range $p, $b := .NetworkSettings.Ports}}{{range $b}}{{.HostPort}}:{{$p}} {{end}}{{end}}","icon":"mdi:docker"}}'
 
 ids() { docker ps -aq --filter label=com.docker.compose.project; }
