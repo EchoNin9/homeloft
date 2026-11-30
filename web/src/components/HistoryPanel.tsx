@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import type { Entity, History, HomeloftClient } from '../client';
 import { DAY_MS as DAY, RANGES, historyModel, isActive, type Model, type Range } from './history';
 import { domainOf, errorMessage, friendlyName } from './util';
@@ -32,10 +32,13 @@ interface Props {
   client: HomeloftClient;
   homeId: string;
   entity: Entity;
+  /** Heading, when a dialog shows more than one. */
+  title?: string;
 }
 
 /** History of one entity: 24 h / 7 d from raw changes, 30 d / 15 mo from daily rollups. */
-export function HistoryPanel({ client, homeId, entity }: Props) {
+export function HistoryPanel({ client, homeId, entity, title = 'History' }: Props) {
+  const titleId = useId();
   const [range, setRange] = useState<Range>('24h');
   const [data, setData] = useState<{ range: Range; h: History } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -57,10 +60,10 @@ export function HistoryPanel({ client, homeId, entity }: Props) {
   const name = friendlyName(entity);
 
   return (
-    <section className="hl-history" data-tone={AMBER.has(domainOf(entity.entity_id)) ? 'on' : undefined} aria-labelledby="hl-hist-title">
+    <section className="hl-history" data-tone={AMBER.has(domainOf(entity.entity_id)) ? 'on' : undefined} aria-labelledby={titleId}>
       <div className="hl-history-head">
-        <h3 id="hl-hist-title">History</h3>
-        <div className="hl-seg" role="group" aria-label="Range">
+        <h3 id={titleId}>{title}</h3>
+        <div className="hl-seg" role="group" aria-label={`${title} range`}>
           {(Object.keys(RANGES) as Range[]).map((r) => (
             <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)}>{RANGES[r].label}</button>
           ))}

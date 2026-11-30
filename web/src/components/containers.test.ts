@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Entity } from '../client';
-import { composeName, containerProblem, containerSections, formatDuration, imageParts, startedAt, updateFor, uptime } from './containers';
-import { DEFAULT_PREFS, organize, stateText, updateInfo } from './util';
+import { composeName, containerProblem, containerSections, formatDuration, imageParts, metricsFor, portsOf, projectOf, startedAt, updateFor, uptime } from './containers';
+import { DEFAULT_PREFS, organize, stateText, updateInfo, warnings } from './util';
 
 const c = (name: string, state = 'running', attributes: Record<string, unknown> = {}): Entity => ({
   entity_id: `sensor.docker_${name.replace(/-/g, '_')}`, state, last_changed: '', attributes: { friendly_name: name, ...attributes },
@@ -58,6 +58,27 @@ describe('containers', () => {
     expect(ids(false)).toEqual([['proj:homeloft', ['sensor.docker_homeloft_a_1', 'sensor.docker_homeloft_b_1']]]);
     expect(ids(true)[1]).toEqual(['_hidden', ['sensor.docker_homeloft_c_1']]);
     expect(organize([u('x')], '', p)).toEqual([]);
+  });
+  it('prefers the compose label over the name', () => {
+    expect(projectOf(c('photos', 'running', { project: 'media' }))).toBe('media');
+    expect(projectOf(c('homeloft-a-1', 'running', { project: null }))).toBe('homeloft');
+  });
+  it('lists published ports once', () => {
+    expect(portsOf(c('a', 'running', { ports: '8080:80/tcp 8080:80/tcp 53:53/udp ' }))).toEqual(['8080 → 80/tcp', '53 → 53/udp']);
+    expect(portsOf(c('a'))).toEqual([]);
+  });
+  it('keeps metrics with their container and out of the lists', () => {
+    const m = (id: string): Entity => ({ entity_id: `sensor.container_${id}`, state: '1.5', last_changed: '', attributes: { unit_of_measurement: '%' } });
+    const all = [c('a-b-1'), m('a_b_1_cpu'), m('a_b_1_memory'), m('a_b_10_cpu'), m('gone_cpu')];
+    expect(metricsFor(all[0]!, all).map((x) => x.entity_id)).toEqual(['sensor.container_a_b_1_cpu', 'sensor.container_a_b_1_memory']);
+    const listed = (filter: string, p = {}) => organize(all, filter, { ...DEFAULT_PREFS, ...p }).flatMap(([, , l]) => l.map((x) => x.entity_id)).sort();
+    expect(listed('')).toEqual(['sensor.container_a_b_10_cpu', 'sensor.container_gone_cpu', 'sensor.docker_a_b_1']);
+    expect(listed('a_b_1_cpu')).toEqual(['sensor.container_a_b_1_cpu']);
+    expect(listed('', { favs: ['sensor.container_a_b_1_cpu'] })).toContain('sensor.container_a_b_1_cpu');
+    expect(listed('', { group: 'containers' })).toEqual(['sensor.docker_a_b_1']);
+  });
+  it('a metric value never raises a service warning', () => {
+    expect(warnings([{ entity_id: 'sensor.container_a_cpu', state: '0', last_changed: '', attributes: {} }])).toEqual([]);
   });
   it('words the tile', () => {
     expect(stateText(c('a', 'running', { started_at: '2026-01-05T08:00:00Z' }), now)).toBe('Running · up 4 h');

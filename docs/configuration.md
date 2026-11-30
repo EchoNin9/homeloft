@@ -26,7 +26,7 @@ The source of truth is the code: [`variables.tf`](../cloud/terraform/modules/hom
 | `route53_zone_id` | `null` | Route 53 zone for `web_domain`, so the DNS records are created for you. Leave it `null` for other DNS hosts and create the `web_dns_records` output by hand |
 | `web_callback_urls` | `[]` | Extra app URLs: OAuth callback and sign-out URLs on the created pool, and API CORS origins |
 | `native_redirect_uris` | `[]` | Custom-scheme redirect URIs for mobile apps, e.g. `homeloft://auth` |
-| `history_entities` | drive temperatures, doors, lights, `sun.sun`, containers | Entity id globs to keep history for: raw points for 35 days, daily summaries for 15 months. `[]` turns history off |
+| `history_entities` | drive temperatures, doors, lights, `sun.sun`, containers and their CPU and memory | Entity id globs to keep history for: raw points for 35 days, daily summaries for 15 months. `[]` turns history off |
 | `history_utc_offset_hours` | `0` | Fixed UTC offset where daily summaries split, e.g. `-5`. No DST handling. Match it to `TZ` on the NAS |
 | `api_access_logs` | `true` | API Gateway access logs (route, status, latency, caller IP; never tokens or bodies) in CloudWatch |
 | `log_retention_days` | `30` | Retention for the access log group |

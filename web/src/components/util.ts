@@ -1,6 +1,6 @@
 import type { Entity } from '../client';
 import { moonPhase, phaseName } from './astro';
-import { composeName, containerProblem, containerSections, isContainer, uptime } from './containers';
+import { composeName, containerProblem, containerSections, isContainer, metricIds, uptime } from './containers';
 
 // On DSM the CLI isn't on sudo's PATH (docs/synology.md, Synology gotchas), so the copied commands use the full path.
 const DOCKER = 'sudo /usr/local/bin/docker';
@@ -120,7 +120,11 @@ const domainRank = (d: string) => {
 export function organize(entities: Entity[], filter: string, p: ViewPrefs): Section[] {
   const hidden = new Set(p.hidden);
   const cmp = p.sort === 'recent' ? byRecent : byName;
-  const matching = entities.filter((e) => matchesFilter(e, filter) && (p.group !== 'containers' || isContainer(e))).sort(cmp);
+  // Container CPU/memory sensors show in the container's details. Elsewhere only a search or a custom group lists them.
+  const metrics = filter.trim() || p.group === 'custom' ? new Set<string>() : metricIds(entities);
+  const favs = new Set(p.favs);
+  const listed = (e: Entity) => (p.group === 'containers' ? isContainer(e) : !metrics.has(e.entity_id) || favs.has(e.entity_id));
+  const matching = entities.filter((e) => matchesFilter(e, filter) && listed(e)).sort(cmp);
   if (p.group === 'custom' && p.only) {
     // One group on its own: every member, favourites and hidden ones (dimmed) included, nothing else.
     const ids = groupIds(p.only, matching, p);

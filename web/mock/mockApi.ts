@@ -59,10 +59,14 @@ export function createMockApi() {
           e('binary_sensor.motion_hall', 'on', { device_class: 'motion' }),
           e('sensor.nas_drive_7_temperature', '44', { device_class: 'temperature', unit_of_measurement: '°C', friendly_name: 'NAS (Drive 7) Temperature' }),
           e('sensor.docker_homeloft_bridge_1', 'running', { friendly_name: 'homeloft-bridge-1', icon: 'mdi:docker', image: 'homeloft-bridge:0.1.0', health: null }),
-          e('sensor.docker_homeloft_adguard_1', 'running', { friendly_name: 'homeloft-adguard-1', icon: 'mdi:docker', image: 'adguard/adguardhome:v0.107.79', health: null, started_at: new Date(Date.now() - 76 * 3600_000).toISOString() }),
+          e('sensor.docker_homeloft_adguard_1', 'running', { friendly_name: 'homeloft-adguard-1', icon: 'mdi:docker', image: 'adguard/adguardhome:v0.107.79', health: null, project: 'homeloft', service: 'adguard', restart_count: 0, exit_code: 0, oom_killed: false, host_network: false, ports: '3000:3000/tcp 53:53/udp', started_at: new Date(Date.now() - 76 * 3600_000).toISOString() }),
           e('sensor.docker_homeloft_homeassistant_1', 'running', { friendly_name: 'homeloft-homeassistant-1', icon: 'mdi:docker', image: 'ghcr.io/home-assistant/home-assistant:stable', health: 'healthy', started_at: new Date(Date.now() - 5 * 3600_000).toISOString() }),
-          e('sensor.docker_homeloft_mosquitto_1', 'exited', { friendly_name: 'homeloft-mosquitto-1', icon: 'mdi:docker', image: 'eclipse-mosquitto:2', health: null, started_at: new Date(Date.now() - 26 * 3600_000).toISOString() }),
+          e('sensor.docker_homeloft_mosquitto_1', 'exited', { friendly_name: 'homeloft-mosquitto-1', icon: 'mdi:docker', image: 'eclipse-mosquitto:2', health: null, project: 'homeloft', service: 'mosquitto', restart_count: 3, exit_code: 137, oom_killed: true, host_network: false, ports: '', started_at: new Date(Date.now() - 26 * 3600_000).toISOString() }),
           e('sensor.docker_photos', 'running', { friendly_name: 'photos', icon: 'mdi:docker', image: 'example/photos:2.1', health: 'starting', started_at: new Date(Date.now() - 20_000).toISOString() }),
+          ...['adguard', 'homeassistant', 'mosquitto', 'bridge'].flatMap((s, i) => [
+            e(`sensor.container_homeloft_${s}_1_cpu`, s === 'mosquitto' ? '0.0' : String(0.4 + i), { friendly_name: `homeloft-${s}-1 CPU`, unit_of_measurement: '%', icon: 'mdi:docker' }),
+            e(`sensor.container_homeloft_${s}_1_memory`, s === 'mosquitto' ? '0' : String(60 + 90 * i), { friendly_name: `homeloft-${s}-1 Memory`, unit_of_measurement: 'MiB', icon: 'mdi:docker' }),
+          ]),
           e('switch.kitchen_tv_do_not_disturb', 'off', { friendly_name: 'Kitchen TV yes Do not disturb' }),
           e('light.desk', 'on', { friendly_name: 'Desk Light', brightness: 125, supported_color_modes: ['brightness'], homeloft_area: 'Office' }),
         ].map((x) => [x.entity_id, x]),
@@ -117,7 +121,7 @@ export function createMockApi() {
       let list = [...h.entities.values()].map(jitter);
       const d = url.searchParams.get('domain');
       if (d) list = list.filter((x) => x.entity_id.startsWith(d + '.'));
-      return send(200, { entities: list, updatedTs: Date.now(), historyEntities: ['sensor.*_drive_*_temperature', 'light.*', 'sun.sun', 'binary_sensor.*door*'] });
+      return send(200, { entities: list, updatedTs: Date.now(), historyEntities: ['sensor.*_drive_*_temperature', 'light.*', 'sun.sun', 'binary_sensor.*door*', 'sensor.docker_*', 'sensor.container_*_cpu', 'sensor.container_*_memory'] });
     }
     if ((m = p.match(/^\/v1\/homes\/([^/]+)\/history\/([^/]+)$/))) {
       // Synthetic history. light.porch, binary_sensor.front_door and anything with "2" in the id are empty (first-deploy case).
@@ -126,7 +130,7 @@ export function createMockApi() {
       const to = Number(url.searchParams.get('to') ?? Date.now());
       const from = Number(url.searchParams.get('from') ?? to - 86_400_000);
       const empty = /porch|front_door|2/.test(id);
-      const numeric = id.startsWith('sensor.');
+      const numeric = id.startsWith('sensor.') && !id.startsWith('sensor.docker_');
       const H = 3_600_000;
       const base = { entityId: id, res: res2, from, to, prev: null as unknown };
       if (empty) return send(200, { ...base, points: [] });
@@ -141,7 +145,7 @@ export function createMockApi() {
       }
       const step = numeric ? H / 2 : 3 * H;
       const pts = [];
-      for (let t = from + step, i = 0; t < to; t += step, i++) pts.push({ t: new Date(t).toISOString(), state: numeric ? String(Math.round(40 + 6 * Math.sin(t / 2e7))) : i % 2 ? 'off' : 'on' });
+      for (let t = from + step, i = 0; t < to; t += step, i++) pts.push({ t: new Date(t).toISOString(), state: numeric ? String(Math.round(40 + 6 * Math.sin(t / 2e7))) : id.startsWith('sensor.docker_') ? (i % 4 === 3 ? 'exited' : 'running') : i % 2 ? 'off' : 'on' });
       return send(200, { ...base, prev: { t: new Date(from - H).toISOString(), state: numeric ? '41' : 'off' }, points: pts });
     }
     if ((m = p.match(/^\/v1\/homes\/([^/]+)\/entities\/([^/]+)$/))) {
