@@ -1,8 +1,8 @@
 import { mdiCheck, mdiClose, mdiContentCopy, mdiEyeOff, mdiEyeOutline, mdiStar, mdiStarOutline } from '@mdi/js';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Entity, HomeloftClient } from '../client';
 import { Brightness, Climate, ColorTemp, LightColor, Switch, hasBrightness, hasColor, hasColorTemp, lightTint, primaryAction, type OnAction } from './EntityCard';
-import { imageParts, isContainer, startedAt, uptime } from './containers';
+import { imageParts, isContainer, portsOf, projectOf, startedAt, uptime } from './containers';
 import { HistoryPanel } from './HistoryPanel';
 import { SunMoon } from './SunMoon';
 import { Icon, entityIcon, iconTone } from './icons';
@@ -17,6 +17,8 @@ interface Props {
   onAction: OnAction;
   /** A container's update entity, when the update checker watches it. */
   update?: Entity;
+  /** A container's CPU and memory sensors; `tracked` when they have history. */
+  metrics?: Array<{ entity: Entity; tracked: boolean }>;
   /** Set when the entity has history (history_entities). */
   tracked: boolean;
   fav: boolean;
@@ -87,7 +89,7 @@ export function MoreInfo(p: Props) {
   } else if (d === 'update') {
     control = <UpdateBody entity={e} />;
   } else if (isContainer(e)) {
-    control = <ContainerBody entity={e} update={p.update} />;
+    control = <ContainerBody entity={e} update={p.update} metrics={(p.metrics ?? []).map((m) => m.entity)} />;
   } else if (e.entity_id === 'sun.sun') {
     control = <SunMoon sun={e} />;
   }
@@ -110,7 +112,10 @@ export function MoreInfo(p: Props) {
 
       <div className="hl-mi-control">{control}</div>
 
-      {p.tracked && <HistoryPanel client={p.client} homeId={p.homeId} entity={e} />}
+      {(p.metrics ?? []).filter((m) => m.tracked).map((m) => (
+        <HistoryPanel key={m.entity.entity_id} client={p.client} homeId={p.homeId} entity={m.entity} title={m.entity.entity_id.endsWith('_cpu') ? 'CPU' : 'Memory'} />
+      ))}
+      {p.tracked && <HistoryPanel client={p.client} homeId={p.homeId} entity={e} title={p.metrics?.length ? 'State' : undefined} />}
 
       <footer className="hl-mi-foot">
         <button type="button" className="hl-chip-btn" aria-pressed={p.fav} onClick={p.onToggleFav}>
@@ -155,7 +160,10 @@ function GroupMenu({ all, mine, onToggle }: { all: string[]; mine: string[]; onT
 }
 
 /** A NAS container: what's running, for how long, and whether a newer image exists. */
-function ContainerBody({ entity: e, update }: { entity: Entity; update?: Entity }) {
+function ContainerBody({ entity: e, update, metrics }: { entity: Entity; update?: Entity; metrics: Entity[] }) {
+  const a = e.attributes;
+  const ports = portsOf(e);
+  const project = projectOf(e);
   const img = imageParts(e);
   const started = startedAt(e);
   const up = uptime(e);
@@ -167,8 +175,16 @@ function ContainerBody({ entity: e, update }: { entity: Entity; update?: Entity 
       <dl className="hl-facts">
         {up && <><dt>Uptime</dt><dd>{up}</dd></>}
         {started !== null && <><dt>{up ? 'Started' : 'Last started'}</dt><dd><time dateTime={new Date(started).toISOString()}>{new Date(started).toLocaleString()}</time></dd></>}
+        {metrics.map((m) => (
+          <Fragment key={m.entity_id}><dt>{m.entity_id.endsWith('_cpu') ? 'CPU' : 'Memory'}</dt><dd>{stateText(m)}</dd></Fragment>
+        ))}
         <dt>Health</dt><dd>{health}</dd>
         {img && <><dt>Image</dt><dd><code>{img.image}</code></dd><dt>Tag</dt><dd><code>{img.tag}</code></dd></>}
+        {project && <><dt>Project</dt><dd>{project}</dd></>}
+        {ports.length > 0 ? <><dt>Ports</dt><dd>{ports.join(', ')}</dd></> : a.host_network === true && <><dt>Ports</dt><dd>Uses the host network</dd></>}
+        {typeof a.restart_count === 'number' && <><dt>Restarts</dt><dd>{a.restart_count}</dd></>}
+        {e.state !== 'running' && typeof a.exit_code === 'number' && <><dt>Exit code</dt><dd>{a.exit_code}</dd></>}
+        {a.oom_killed === true && <><dt>Last stop</dt><dd>Ran out of memory</dd></>}
         <dt>Updates</dt><dd>{update ? checked : 'Not checked'}</dd>
       </dl>
       {update?.state === 'on' && <UpdateBody entity={update} />}

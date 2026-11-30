@@ -139,7 +139,14 @@ Container states (see below) give uptime.
 A sidecar on the NAS (`nas/docker-compose.yml` `monitor`) sets `sensor.docker_{name}` in
 Home Assistant every 60 s, for compose containers only (any project). The `state` is Docker's `State` (`running`, `exited`,
 `restarting`, …). Attributes: `image`, `started_at` (ISO), `health` (`healthy`,
-`unhealthy`, `starting` or `null`), `icon`.
+`unhealthy`, `starting` or `null`), `icon`, and (optional, from 0.3.0) `project` and `service` (compose labels),
+`restart_count` (automatic restarts since it was created), `exit_code`, `oom_killed`, `host_network`, and
+`ports` (published ports, space-separated `host:container/proto`, e.g. `8080:80/tcp`, or empty).
+
+Every 300 s it also sets `sensor.container_{name}_cpu` (`%` of one core, so it can pass 100) and
+`sensor.container_{name}_memory` (`MiB`, whole numbers). Both are `0` for a stopped container. `{name}` is the
+same as in `sensor.docker_{name}`. They are tracked by the default `history_entities`. The monitor never
+sends environment variables, mounts, host paths, IP addresses or logs.
 
 The NAS update checker (What's Up Docker, `wud` service) publishes `update.wud_container_local_{container}`
 through HA's MQTT discovery. The `state` is `on` when a newer image exists. Attributes: `title` (the

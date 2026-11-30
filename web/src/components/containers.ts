@@ -2,6 +2,7 @@ import type { Entity } from '../client';
 
 /** NAS container sensors and their update entities (docs/contract.md "NAS container sensors"). */
 const SENSOR = 'sensor.docker_';
+const METRIC = 'sensor.container_';
 const UPDATE = 'update.wud_container_local_';
 
 export const isContainer = (e: Entity): boolean => e.entity_id.startsWith(SENSOR);
@@ -33,13 +34,36 @@ export function updateFor(e: Entity, all: Entity[]): Entity | undefined {
   return updates.find((u) => u.attributes.title === name) ?? updates.find((u) => u.entity_id === id);
 }
 
+/** CPU and memory sensors of a container, when the monitor reports them. */
+export function metricsFor(e: Entity, all: Entity[]): Entity[] {
+  const base = METRIC + e.entity_id.slice(SENSOR.length);
+  return [`${base}_cpu`, `${base}_memory`].flatMap((id) => all.find((x) => x.entity_id === id) ?? []);
+}
+
+/** Ids of every metric sensor that belongs to a reported container. They live in its details, not in lists. */
+export function metricIds(all: Entity[]): Set<string> {
+  return new Set(all.filter(isContainer).flatMap((e) => {
+    const base = METRIC + e.entity_id.slice(SENSOR.length);
+    return [`${base}_cpu`, `${base}_memory`];
+  }));
+}
+
+/** Compose project: the label when the monitor sends it, else read from the name. */
+export const projectOf = (e: Entity): string => str(e.attributes.project) || (composeName(nameOf(e))?.project ?? '');
+
+/** Published ports as "8080 → 80/tcp", without the IPv4/IPv6 duplicates. */
+export function portsOf(e: Entity): string[] {
+  const list = str(e.attributes.ports).split(/\s+/).filter(Boolean);
+  return [...new Set(list)].map((p) => p.replace(':', ' → '));
+}
+
 /** Containers view: problems first, then one section per compose project A-Z, others last. Keeps input order. */
 export function containerSections(list: Entity[]): Array<[string, string, Entity[]]> {
   const bad = list.filter(containerProblem);
   const projects = new Map<string, Entity[]>();
   for (const e of list) {
     if (containerProblem(e)) continue;
-    const p = composeName(nameOf(e))?.project ?? '';
+    const p = projectOf(e);
     projects.set(p, [...(projects.get(p) ?? []), e]);
   }
   const rest = [...projects].sort(([a], [b]) => (!a ? 1 : !b ? -1 : a.localeCompare(b)));

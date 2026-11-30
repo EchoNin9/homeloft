@@ -161,6 +161,9 @@ cloud like any other sensor. The web dashboard shows them as sensor tiles, plus 
 badge when one isn't `running` or is `unhealthy`. It needs `sensor` in `BRIDGE_ALLOWED_DOMAINS`
 (it is by default).
 
+Every 5 minutes it also sets `sensor.container_<container>_cpu` and `_memory`, which the dashboard charts in the
+container's details. Set `STATS_INTERVAL` (seconds) on the `monitor` service to change that; shorter means more cloud writes.
+
 Neither `monitor` nor `wud` mounts the Docker socket. Both read through `socket-proxy`, which listens
 on `127.0.0.1:2375` only and refuses every write (no create, exec, start or stop). If something else
 on the NAS already uses port 2375, change the published port and `DOCKER_HOST` /

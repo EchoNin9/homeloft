@@ -2,7 +2,7 @@ import { mdiAlertCircleOutline, mdiArrowDown, mdiCheck, mdiDragVertical, mdiArro
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Entity, Home, HomeloftClient } from '../client';
 import { EntityCard, type Action } from './EntityCard';
-import { isContainer, updateFor } from './containers';
+import { isContainer, metricsFor, updateFor } from './containers';
 import { isTracked } from './history';
 import { Icon } from './icons';
 import { MoreInfo, UpdateBody } from './MoreInfo';
@@ -740,6 +740,7 @@ export function HomeloftDashboard({ client, homeId: pinnedHome, pollMs = 5000, o
           busy={!!busy[info.entity_id]}
           onAction={onAction}
           update={isContainer(info) ? updateFor(info, merged) : undefined}
+          metrics={isContainer(info) ? metricsFor(info, merged).map((m) => ({ entity: m, tracked: isTracked(m.entity_id, historyGlobs) })) : undefined}
           tracked={isTracked(info.entity_id, historyGlobs)}
           fav={prefs.favs.includes(info.entity_id)}
           hidden={prefs.hidden.includes(info.entity_id)}
