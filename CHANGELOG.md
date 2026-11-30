@@ -5,12 +5,18 @@ All notable changes to Homeloft. Versions follow [SemVer](https://semver.org); e
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+Containers: a view of their own, fuller details, and CPU and memory history. The contract change is additive.
+
 - **Web:** a **Containers** view (shown when the home reports NAS containers), with problems first, then one section per
   compose project. A container's details now show uptime, health, image, tag and update status. Uptime comes from
-  Docker's start time, so it no longer resets when Home Assistant restarts. No contract, API or bridge changes.
+  Docker's start time, so it no longer resets when Home Assistant restarts.
 - **NAS, cloud, web:** CPU and memory history for every container (sampled every 5 minutes), plus restart count, exit
   code, out-of-memory kills, published ports and compose labels. The contract change is additive. Redeploy the cloud
   (two new default `history_entities`), then update `monitor.sh` on the NAS and recreate `monitor`.
+- **NAS images:** AdGuard Home v1.0.0 (a new major version: read its release notes first) and WUD 9.10.1.
+- **Upgrading:** redeploy the cloud first, then the monitor. The bridge only changes its version string, so rebuilding it is optional.
 - **Web:** update steps name the container's own compose project instead of assuming the Homeloft stack, and no longer
   cut the service name short for containers named with `container_name`.
 
