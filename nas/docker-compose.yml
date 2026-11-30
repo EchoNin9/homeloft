@@ -67,7 +67,7 @@ services:
   # spare NIC (ADGUARD_PARENT), so AdGuard can still forward the local zone to DSM DNS on the main one.
   adguard:
     profiles: [adguard]   # enable with: docker compose --profile adguard up -d
-    image: adguard/adguardhome:v0.107.80
+    image: adguard/adguardhome:v1.0.0
     networks:
       lan:
         ipv4_address: ${ADGUARD_IP:-}
@@ -117,7 +117,7 @@ services:
   # Notify only: no update trigger is configured and its web UI/API is off, so nothing here can
   # change a container. Upgrade by hand (docs/synology.md "Upgrading").
   wud:
-    image: getwud/wud:9.8.0
+    image: getwud/wud:9.10.1
     network_mode: host   # reaches Mosquitto at 127.0.0.1:1883
     environment:
       TZ: ${TZ:-UTC}
