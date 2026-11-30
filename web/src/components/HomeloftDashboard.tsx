@@ -2,6 +2,7 @@ import { mdiAlertCircleOutline, mdiArrowDown, mdiCheck, mdiDragVertical, mdiArro
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Entity, Home, HomeloftClient } from '../client';
 import { EntityCard, type Action } from './EntityCard';
+import { isContainer, updateFor } from './containers';
 import { isTracked } from './history';
 import { Icon } from './icons';
 import { MoreInfo, UpdateBody } from './MoreInfo';
@@ -377,6 +378,7 @@ export function HomeloftDashboard({ client, homeId: pinnedHome, pollMs = 5000, o
           setPrefs({ queries: prefs.queries.filter((x) => x !== q) });
           setQueryMsg('');
         }}
+        hasContainers={merged.some(isContainer)}
         updates={updates.length}
         onUpdates={() => {
           closeNav();
@@ -551,6 +553,7 @@ export function HomeloftDashboard({ client, homeId: pinnedHome, pollMs = 5000, o
           <p className="hl-empty">
             {filter ? `No entities match “${filter}”.`
               : prefs.group === 'custom' && prefs.only ? `“${prefs.only}” has no members yet. Add a search above, or pick entities with Select.`
+              : prefs.group === 'containers' ? 'No containers to show. They appear here once the NAS monitor reports them.'
               : 'This home has not reported any entities yet.'}
           </p>
         ) : (
@@ -667,6 +670,9 @@ export function HomeloftDashboard({ client, homeId: pinnedHome, pollMs = 5000, o
                         onDragEnd: (ev) => { dragId.current = null; setDropLine(null); delete ev.currentTarget.dataset.dragging; },
                       } : undefined}
                     >
+                      {prefs.group === 'containers' && updateFor(e, merged)?.state === 'on' && (
+                        <span className="hl-tile-note"><Icon path={mdiPackageUp} size={16} /> Update available</span>
+                      )}
                       {arr && <span className="hl-tile-grip" aria-hidden="true"><Icon path={mdiDragVertical} size={18} /></span>}
                       {arr && (
                         <span className="hl-tile-move">
@@ -733,6 +739,7 @@ export function HomeloftDashboard({ client, homeId: pinnedHome, pollMs = 5000, o
           disabled={controlsDisabled}
           busy={!!busy[info.entity_id]}
           onAction={onAction}
+          update={isContainer(info) ? updateFor(info, merged) : undefined}
           tracked={isTracked(info.entity_id, historyGlobs)}
           fav={prefs.favs.includes(info.entity_id)}
           hidden={prefs.hidden.includes(info.entity_id)}

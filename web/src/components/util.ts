@@ -1,5 +1,6 @@
 import type { Entity } from '../client';
 import { moonPhase, phaseName } from './astro';
+import { composeName, containerProblem, containerSections, isContainer, uptime } from './containers';
 
 // On DSM the CLI isn't on sudo's PATH (docs/synology.md, Synology gotchas), so the copied commands use the full path.
 const DOCKER = 'sudo /usr/local/bin/docker';
@@ -35,7 +36,7 @@ export function areaOf(e: Entity): string {
 }
 
 export type SortKey = 'name' | 'recent';
-export type GroupKey = 'domain' | 'area' | 'custom' | 'none';
+export type GroupKey = 'domain' | 'area' | 'custom' | 'containers' | 'none';
 
 export interface ViewPrefs {
   sort: SortKey;
@@ -119,7 +120,7 @@ const domainRank = (d: string) => {
 export function organize(entities: Entity[], filter: string, p: ViewPrefs): Section[] {
   const hidden = new Set(p.hidden);
   const cmp = p.sort === 'recent' ? byRecent : byName;
-  const matching = entities.filter((e) => matchesFilter(e, filter)).sort(cmp);
+  const matching = entities.filter((e) => matchesFilter(e, filter) && (p.group !== 'containers' || isContainer(e))).sort(cmp);
   if (p.group === 'custom' && p.only) {
     // One group on its own: every member, favourites and hidden ones (dimmed) included, nothing else.
     const ids = groupIds(p.only, matching, p);
@@ -136,6 +137,7 @@ const mine = (list: Entity[], group: string, p: ViewPrefs) => (p.defaultSort.inc
 
 function grouped(shown: Entity[], p: ViewPrefs): Section[] {
   const favs = new Set(p.favs);
+  if (p.group === 'containers') return containerSections(shown);
   const out: Section[] = [];
   const fav = shown.filter((e) => favs.has(e.entity_id));
   if (fav.length) out.push(['_fav', 'Favourites', fav]);
@@ -220,8 +222,8 @@ export function warnings(entities: Entity[], nowMs = Date.now()): Warning[] {
     if (domainOf(e.entity_id) === 'binary_sensor' && DOOR_CLASSES.has(String(a.device_class)) && e.state === 'on') {
       const since = Date.parse(e.last_changed);
       if (!since || nowMs - since >= DOOR_OPEN_MS) out.push({ kind: 'door', entity: e, text: `${friendlyName(e)} open` });
-    } else if (e.entity_id.startsWith('sensor.docker_')) {
-      const bad = e.state !== 'running' ? e.state : a.health === 'unhealthy' ? 'unhealthy' : '';
+    } else if (isContainer(e)) {
+      const bad = containerProblem(e);
       if (bad) out.push({ kind: 'service', entity: e, text: `${friendlyName(e)} · ${bad}` });
     } else if (domainOf(e.entity_id) === 'update' && e.state === 'on') {
       const u = updateInfo(e);
@@ -242,22 +244,24 @@ export interface UpdateInfo {
   /** A NAS container (from the update checker). Other HA updates (DSM, firmware) install from their own UI. */
   container: boolean;
   service: string;
+  /** Compose project, or '' when the name doesn't say. */
+  project: string;
   from: string;
   to: string;
   /** Same tag, new image (e.g. `:stable`): pull it. Otherwise the tag in docker-compose.yml must change. */
   digest: boolean;
   url: string | null;
-  /** Shell commands to run in the NAS stack folder (after editing the tag when !digest). */
+  /** Shell commands to run in the project's compose folder (after editing the tag when !digest). */
   steps: string[];
 }
 
 /** HA `update.*` entity (from the NAS update checker) -> what to tell the user to run. */
 export function updateInfo(e: Entity): UpdateInfo {
   const a = e.attributes;
-  // ponytail: compose names containers <project>-<service>-<n>; a project name containing '-' breaks this.
   const title = typeof a.title === 'string' && a.title ? a.title : friendlyName(e);
   const container = e.entity_id.startsWith('update.wud_container_');
-  const service = container ? title.replace(/^[^-]+-/, '').replace(/-\d+$/, '') : friendlyName(e);
+  const compose = container ? composeName(title) : null;
+  const service = container ? compose?.service ?? title : friendlyName(e);
   const from = String(a.installed_version ?? '?');
   const to = String(a.latest_version ?? '?');
   const digest = to.startsWith('sha256:');
@@ -266,7 +270,7 @@ export function updateInfo(e: Entity): UpdateInfo {
     : digest
     ? [`${DOCKER} compose pull ${service}`, `${DOCKER} compose up -d ${service}`]
     : [`${DOCKER} compose up -d ${service}`];
-  return { container, service, from, to, digest, url: typeof a.release_url === 'string' ? a.release_url : null, steps };
+  return { container, service, project: compose?.project ?? '', from, to, digest, url: typeof a.release_url === 'string' ? a.release_url : null, steps };
 }
 
 const RAD = Math.PI / 180;
@@ -367,6 +371,10 @@ export function stateText(e: Entity, nowMs = Date.now()): string {
       return to.startsWith('sha256:') || !to ? 'New image available' : `${to} available`;
     }
     case 'sensor':
+      if (isContainer(e)) {
+        const up = uptime(e, nowMs);
+        return `${prettyState(containerProblem(e) || s)}${up ? ` · up ${up}` : ''}`;
+      }
       return `${prettyState(s)}${unit}`;
     case 'sun':
       return `${prettyState(s)} · ${phaseName(moonPhase(nowMs).phase).toLowerCase()}`;
