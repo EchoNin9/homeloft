@@ -161,6 +161,8 @@ variable "history_entities" {
     "light.*",
     "sun.sun",
     "sensor.docker_*",
+    "sensor.container_*_cpu",
+    "sensor.container_*_memory",
   ]
 }
 

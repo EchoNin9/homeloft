@@ -1,5 +1,5 @@
 import {
-  mdiBookmarkOutline, mdiBookmarkPlusOutline, mdiClose, mdiDeleteOutline, mdiFolderOutline, mdiHistory, mdiHomeOutline,
+  mdiBookmarkOutline, mdiBookmarkPlusOutline, mdiClose, mdiDeleteOutline, mdiDocker, mdiFolderOutline, mdiHistory, mdiHomeOutline,
   mdiLogout, mdiMenu, mdiPackageUp, mdiPencil, mdiShape,
 } from '@mdi/js';
 import { useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ export const VIEWS: Array<{ key: string; label: string; icon: string; group: Vie
   { key: 'domain', label: 'By type', icon: mdiShape, group: 'domain', sort: 'name' },
   { key: 'area', label: 'By area', icon: mdiHomeOutline, group: 'area', sort: 'name' },
   { key: 'recent', label: 'Recently changed', icon: mdiHistory, group: 'none', sort: 'recent' },
+  { key: 'containers', label: 'Containers', icon: mdiDocker, group: 'containers', sort: 'name' },
   { key: 'custom', label: 'My groups', icon: mdiFolderOutline, group: 'custom', sort: 'name' },
 ];
 
@@ -37,6 +38,8 @@ interface Props {
   queryMsg: string;
   onRunQuery: (q: string) => void;
   onDeleteQuery: (q: string) => void;
+  /** The home reports NAS containers: show their view. */
+  hasContainers: boolean;
   updates: number;
   onUpdates: () => void;
   onSignOut?: () => void;
@@ -80,7 +83,7 @@ export function Sidebar(p: Props) {
 
         <nav className="hl-side-scroll" aria-label="Views">
           <ul>
-            {VIEWS.map((v) => (
+            {VIEWS.filter((v) => v.key !== 'containers' || p.hasContainers || v === current).map((v) => (
               <li key={v.key}>
                 {item(v.key, v.icon, v.label, () => p.onView(v), { current: v === current && !(v.key === 'custom' && p.prefs.only) })}
                 {v === current && v.key !== 'custom' && p.sections.length > 1 && (

@@ -82,6 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cp nas/.env.example nas/.env && docker compose -f nas/docker-compose.yml --env-file nas/.env config -q
       - run: shellcheck nas/scripts/*.sh scripts/*.sh
+      - run: sh nas/scripts/monitor_test.sh && busybox sh nas/scripts/monitor_test.sh
 
   secrets:
     runs-on: ubuntu-latest

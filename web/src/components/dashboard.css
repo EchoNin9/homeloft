@@ -412,6 +412,11 @@ button.hl-badge:hover { border-color: var(--hl-border-strong); box-shadow: var(-
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; padding: 3px 8px; border-radius: 6px; background: var(--hl-surface-2);
 }
 
+.hl-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; font-size: 0.92rem; }
+.hl-facts dt { color: var(--hl-muted); }
+.hl-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.hl-tile-note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--hl-accent); }
+
 .hl-update p { margin: 0 0 8px; }
 .hl-cmd { position: relative; display: flex; align-items: flex-start; gap: 4px; background: var(--hl-surface-2); border: 1px solid var(--hl-border); border-radius: var(--hl-radius-sm); padding: 4px 4px 4px 14px; }
 .hl-cmd pre { flex: 1; margin: 8px 0; overflow-x: auto; font-size: 0.83rem; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
