@@ -2,10 +2,11 @@ import { mdiCheck, mdiClose, mdiContentCopy, mdiEyeOff, mdiEyeOutline, mdiStar, 
 import { useEffect, useRef, useState } from 'react';
 import type { Entity, HomeloftClient } from '../client';
 import { Brightness, Climate, ColorTemp, LightColor, Switch, hasBrightness, hasColor, hasColorTemp, lightTint, primaryAction, type OnAction } from './EntityCard';
+import { imageParts, isContainer, startedAt, uptime } from './containers';
 import { HistoryPanel } from './HistoryPanel';
 import { SunMoon } from './SunMoon';
 import { Icon, entityIcon, iconTone } from './icons';
-import { areaOf, domainOf, formatLastSeen, friendlyName, stateText, updateInfo } from './util';
+import { areaOf, domainOf, formatLastSeen, friendlyName, prettyState, stateText, updateInfo } from './util';
 
 interface Props {
   client: HomeloftClient;
@@ -14,6 +15,8 @@ interface Props {
   disabled: boolean;
   busy: boolean;
   onAction: OnAction;
+  /** A container's update entity, when the update checker watches it. */
+  update?: Entity;
   /** Set when the entity has history (history_entities). */
   tracked: boolean;
   fav: boolean;
@@ -83,6 +86,8 @@ export function MoreInfo(p: Props) {
     );
   } else if (d === 'update') {
     control = <UpdateBody entity={e} />;
+  } else if (isContainer(e)) {
+    control = <ContainerBody entity={e} update={p.update} />;
   } else if (e.entity_id === 'sun.sun') {
     control = <SunMoon sun={e} />;
   }
@@ -95,7 +100,7 @@ export function MoreInfo(p: Props) {
           <h2 id="hl-mi-title">{name}</h2>
           <p className="hl-muted">
             {area && <>{area} · </>}
-            {Number.isFinite(changed) ? <>Changed <time dateTime={e.last_changed} title={new Date(changed).toLocaleString()}>{formatLastSeen(changed)}</time></> : null}
+            {!isContainer(e) && Number.isFinite(changed) ? <>Changed <time dateTime={e.last_changed} title={new Date(changed).toLocaleString()}>{formatLastSeen(changed)}</time></> : null}
           </p>
         </div>
         <form method="dialog">
@@ -149,6 +154,28 @@ function GroupMenu({ all, mine, onToggle }: { all: string[]; mine: string[]; onT
   );
 }
 
+/** A NAS container: what's running, for how long, and whether a newer image exists. */
+function ContainerBody({ entity: e, update }: { entity: Entity; update?: Entity }) {
+  const img = imageParts(e);
+  const started = startedAt(e);
+  const up = uptime(e);
+  const health = typeof e.attributes.health === 'string' ? prettyState(e.attributes.health) : 'No health check';
+  const checked = update?.state === 'on' ? 'Update available' : update?.state === 'off' ? 'Up to date' : 'Unknown';
+  return (
+    <>
+      <p className="hl-big-state">{prettyState(e.state)}</p>
+      <dl className="hl-facts">
+        {up && <><dt>Uptime</dt><dd>{up}</dd></>}
+        {started !== null && <><dt>{up ? 'Started' : 'Last started'}</dt><dd><time dateTime={new Date(started).toISOString()}>{new Date(started).toLocaleString()}</time></dd></>}
+        <dt>Health</dt><dd>{health}</dd>
+        {img && <><dt>Image</dt><dd><code>{img.image}</code></dd><dt>Tag</dt><dd><code>{img.tag}</code></dd></>}
+        <dt>Updates</dt><dd>{update ? checked : 'Not checked'}</dd>
+      </dl>
+      {update?.state === 'on' && <UpdateBody entity={update} />}
+    </>
+  );
+}
+
 /** How to apply one available update. Notify only: the NAS is upgraded by hand, never from the cloud. */
 export function UpdateBody({ entity }: { entity: Entity }) {
   const [copied, setCopied] = useState(false);
@@ -167,7 +194,7 @@ export function UpdateBody({ entity }: { entity: Entity }) {
           <p className="hl-muted">
             Back up first.{' '}
             {!u.digest && <>In <code>docker-compose.yml</code> (NAS and repo), change the {u.service} image tag to <code>:{u.to}</code>. Then </>}
-            {u.digest ? 'Run' : 'run'} in the NAS stack folder:
+            {u.digest ? 'Run' : 'run'} in {u.project ? <>the <code>{u.project}</code> project's folder</> : 'the folder with its compose file'}:
           </p>
           <div className="hl-cmd">
             <pre><code>{cmd}</code></pre>

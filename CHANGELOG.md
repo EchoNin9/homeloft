@@ -5,6 +5,12 @@ All notable changes to Homeloft. Versions follow [SemVer](https://semver.org); e
 
 ## [Unreleased]
 
+- **Web:** a **Containers** view (shown when the home reports NAS containers), with problems first, then one section per
+  compose project. A container's details now show uptime, health, image, tag and update status. Uptime comes from
+  Docker's start time, so it no longer resets when Home Assistant restarts. No contract, API or bridge changes.
+- **Web:** update steps name the container's own compose project instead of assuming the Homeloft stack, and no longer
+  cut the service name short for containers named with `container_name`.
+
 ## [0.2.0] - 2026-11-15
 
 Frontend platform upgrade. No contract, API, cloud or bridge behaviour changes.
