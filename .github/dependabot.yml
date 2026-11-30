@@ -29,6 +29,10 @@ updates:
     directory: /nas
     target-branch: develop
     schedule: { interval: weekly, day: monday }
+    ignore:
+      # Releases are v0.x. Other tags on Docker Hub (3.4, ...) are not releases but sort higher.
+      - dependency-name: tecnativa/docker-socket-proxy
+        versions: [">=1"]
 
   - package-ecosystem: github-actions
     directory: /
